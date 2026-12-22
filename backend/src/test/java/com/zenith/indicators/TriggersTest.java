@@ -64,6 +64,18 @@ class TriggersTest {
     }
 
     @Test
+    void aStockSplitDoesNotSetOffTheWatchList() {
+        // Seen at 800 with a year's range of 640-960; the history has since been rewritten for an 8-for-1 split.
+        List<PriceBar> stock = flatThen(210, 100, 99, 101);
+        List<PriceBar> spy = flatThen(210, 100, 100, 100);
+        var then = seen(800.0, 800.0, 50.0, new Technicals.Range52w(960, 640, 0, 0));
+        for (String id : List.of("down-15", "new-low", "new-high", "trails-spy-10")) {
+            assertThat(Triggers.check(id, AS_OF, 800, then, stock, spy).orElseThrow().metOn()).as(id).isNull();
+        }
+        assertThat(Triggers.check("down-15", AS_OF, 800, then, stock, spy).orElseThrow().now()).isEqualTo("+1.0% since the ruling");
+    }
+
+    @Test
     void saysSoBeforeAnyCloseAndIgnoresUnknownIds() {
         List<PriceBar> stock = flatThen(30, 100);
         assertThat(Triggers.check("up-15", AS_OF, 100, null, stock, stock).orElseThrow()).isEqualTo(new Triggers.Check(null, null));

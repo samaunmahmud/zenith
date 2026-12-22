@@ -63,9 +63,12 @@ public final class Triggers {
      * Checks one trigger on every close after {@code asOf}. {@code stock} and {@code spy} are daily bars in date order,
      * including enough history before {@code asOf} for the averages and RSI. Empty for an unknown id.
      */
-    public static Optional<Check> check(String id, String asOf, double entryClose, Snapshot.TechnicalsView then,
+    public static Optional<Check> check(String id, String asOf, double recordedClose, Snapshot.TechnicalsView then,
             List<PriceBar> stock, List<PriceBar> spy) {
         double[] closes = Technicals.closes(stock);
+        // Levels fixed at the ruling have to be on the same scale as the closes they're compared with.
+        double split = Splits.factor(recordedClose, asOf, stock);
+        double entryClose = recordedClose * split;
         int first = 0;
         while (first < stock.size() && stock.get(first).date().compareTo(asOf) <= 0) first++;
         if (first >= stock.size() || entryClose <= 0) return Optional.of(new Check(null, null));
@@ -97,8 +100,8 @@ public final class Triggers {
                 Double level = switch (id) {
                     case "up-15" -> entryClose * (1 + MOVE);
                     case "down-15" -> entryClose * (1 - MOVE);
-                    case "new-high" -> then == null || then.range52w() == null ? null : then.range52w().high();
-                    default -> then == null || then.range52w() == null ? null : then.range52w().low();
+                    case "new-high" -> then == null || then.range52w() == null ? null : then.range52w().high() * split;
+                    default -> then == null || then.range52w() == null ? null : then.range52w().low() * split;
                 };
                 if (level == null) yield Optional.empty();
                 String met = null;

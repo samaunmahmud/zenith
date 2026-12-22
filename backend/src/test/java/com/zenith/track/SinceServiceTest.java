@@ -55,6 +55,16 @@ class SinceServiceTest {
     }
 
     @Test
+    void measuresInTodaysSharesAfterASplitAndSaysSo() {
+        // The committee saw 400; the history now shows that day as 50 (8 for 1).
+        var s = SinceService.compute("X", "BUY", AS_OF, 400, null, "USD", flatThen(3, 50, 51, 52), spy);
+        assertThat(s.stockReturn()).isCloseTo(0.04, within(1e-9));
+        assertThat(s.entryClose()).isCloseTo(50, within(1e-9));
+        assertThat(s.notes()).singleElement().asString().contains("has split since the ruling");
+        assertThat(SinceService.compute("X", "BUY", AS_OF, 50, null, "USD", flatThen(3, 50, 51, 52), spy).notes()).isEmpty();
+    }
+
+    @Test
     void saysNothingBeforeTheFirstCloseAfterTheRuling() {
         var s = SinceService.compute("X", "BUY", AS_OF, 50, null, "USD", flatThen(3, 50), spy);
         assertThat(s.tradingDays()).isZero();
