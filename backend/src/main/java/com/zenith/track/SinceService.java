@@ -6,6 +6,7 @@ import com.zenith.data.MarketDataService;
 import com.zenith.data.PriceBar;
 import com.zenith.indicators.Format;
 import com.zenith.indicators.Snapshot;
+import com.zenith.indicators.Splits;
 import com.zenith.indicators.Technicals;
 import com.zenith.indicators.Triggers;
 import com.zenith.schema.WatchItem;
@@ -38,6 +39,7 @@ public class SinceService {
     public record Drift(String label, String then, String now) {}
 
     /**
+     * {@code entryClose} is in today's shares (adjusted if the stock has split since the ruling).
      * {@code tradingDays} is the number of completed closes after {@code asOf}; when it is 0, the returns and
      * {@code onTrack} are null. Returns are fractions (0.05 = +5%).
      */
@@ -105,7 +107,9 @@ public class SinceService {
                     TrackRecordService.HOLD_BAND_PCT, List.of(), List.of(), List.of());
         }
         PriceBar latest = after.getLast();
-        double stockReturn = latest.close() / entryClose - 1;
+        double split = Splits.factor(entryClose, asOf, stock);
+        double entry = entryClose * split;
+        double stockReturn = latest.close() / entry - 1;
 
         // The benchmark over the same days. If it's missing, the stock's own move is still shown, unjudged.
         Optional<PriceBar> spyEntry = TrackRecordService.onOrBefore(spy, asOf);
@@ -124,8 +128,12 @@ public class SinceService {
         Double sma200 = Technicals.sma(closes, 200);
 
         List<Drift> drift = new ArrayList<>();
-        drift.add(new Drift("Close", Format.money(entryClose, currency), Format.money(latest.close(), currency)));
+        drift.add(new Drift("Close", Format.money(entry, currency), Format.money(latest.close(), currency)));
         List<String> notes = new ArrayList<>();
+        if (split != 1) {
+            notes.add("The stock has split since the ruling. The committee saw " + Format.money(entryClose, currency) + ", which is "
+                    + Format.money(entry, currency) + " in today's shares.");
+        }
         if (then != null) {
             drift.add(new Drift("RSI (14)", Format.fixed(then.rsi14(), 1), Format.fixed(rsi, 1)));
             drift.add(new Drift("Against 50-day average", gap(entryClose, then.sma50()), gap(latest.close(), sma50)));
@@ -137,7 +145,7 @@ public class SinceService {
                 if (then.rsi14() > Triggers.OVERSOLD && rsi <= Triggers.OVERSOLD) notes.add("RSI has fallen below 30, the usual oversold level.");
             }
         }
-        return new Since(ticker, call, asOf, entryClose, latest.date(), latest.close(), after.size(), stockReturn, spyReturn, excess,
+        return new Since(ticker, call, asOf, entry, latest.date(), latest.close(), after.size(), stockReturn, spyReturn, excess,
                 onTrack, MarketDataService.BENCHMARK, TrackRecordService.HOLD_BAND_PCT, drift, notes, List.of());
     }
 

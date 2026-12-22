@@ -2,6 +2,7 @@ package com.zenith.track;
 
 import com.zenith.data.MarketDataService;
 import com.zenith.data.PriceBar;
+import com.zenith.indicators.Splits;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -152,7 +153,9 @@ public class TrackRecordService {
         Optional<PriceBar> spyEntry = onOrBefore(spy, c.asOf());
         if (stockExit.isEmpty() || spyExit.isEmpty() || spyEntry.isEmpty() || c.entryClose() <= 0) return Outcome.pending(days, due);
 
-        double stockReturn = stockExit.get().close() / c.entryClose() - 1;
+        // The ledger keeps the price as it was on the day; the series is rewritten after a split.
+        double entry = c.entryClose() * Splits.factor(c.entryClose(), c.asOf(), stock);
+        double stockReturn = stockExit.get().close() / entry - 1;
         double spyReturn = spyExit.get().close() / spyEntry.get().close() - 1;
         double excess = stockReturn - spyReturn;
         return new Outcome(days, "scored", due, stockExit.get().date(), stockReturn, spyReturn, excess, right(c.call(), excess));

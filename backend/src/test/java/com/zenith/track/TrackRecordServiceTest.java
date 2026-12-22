@@ -54,6 +54,25 @@ class TrackRecordServiceTest {
     }
 
     @Test
+    void aStockSplitIsNotACrash() {
+        // Recorded at 80; an 8-for-1 split later, the provider's history shows that same close as 10.
+        List<PriceBar> afterSplit = List.of(bar("2026-09-01", 10), bar("2026-09-08", 11));
+        TrackRecordService.Outcome o = TrackRecordService.score(call("BUY", 80), afterSplit, spy, 7);
+        assertThat(o.stockReturn()).isCloseTo(0.10, within(1e-9));
+        assertThat(o.correct()).isTrue();
+
+        // The other way round: 1-for-10, so 80 becomes 800.
+        List<PriceBar> afterReverseSplit = List.of(bar("2026-09-01", 800), bar("2026-09-08", 720));
+        assertThat(TrackRecordService.score(call("SELL", 80), afterReverseSplit, spy, 7).stockReturn()).isCloseTo(-0.10, within(1e-9));
+    }
+
+    @Test
+    void aDividendAdjustmentDoesNotReplaceTheRecordedPrice() {
+        List<PriceBar> adjusted = List.of(bar("2026-09-01", 49.5), bar("2026-09-08", 55)); // 1% lower for a dividend
+        assertThat(TrackRecordService.score(call("BUY", 50), adjusted, spy, 7).stockReturn()).isCloseTo(0.10, within(1e-9));
+    }
+
+    @Test
     void staysPendingUntilTheWindowHasAClose() {
         TrackRecordService.Outcome o = TrackRecordService.score(call("BUY", 50), List.of(bar("2026-09-05", 51)), spy, 30);
         assertThat(o.status()).isEqualTo("pending");
